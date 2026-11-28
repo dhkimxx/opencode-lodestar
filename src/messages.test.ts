@@ -87,3 +87,33 @@ test("removes the lines /lodestar posts, and only those", () => {
   removeNotices(messages)
   expect(messages.map(textOf)).toEqual(["fix the bug", "lodestar is great, can you check it?"])
 })
+
+test("OpenCode 2.3 gives messages that carry metadata as plain objects, and a plain object with empty metadata is accepted", () => {
+  const messages = [{ role: "user", content: [{ type: "text", text: "<conversation-checkpoint>" }], metadata: { a: 1 } }] as unknown as Message[]
+  const made = userMessage(messages, "restored") as unknown as { role: string; content: unknown; metadata: unknown }
+  expect(made.role).toBe("user")
+  expect(made.content).toEqual([{ type: "text", text: "restored" }])
+  expect(made.metadata).toEqual({})
+})
+
+test("a notice never goes in front of the restoration", () => {
+  const messages = [fake("user", "checkpoint"), fake("user", "restoration")]
+  const notice = fake("user", "notice")
+  insertNearEnd(messages, notice, 2)
+  expect(messages.map(textOf)).toEqual(["checkpoint", "restoration", "notice"])
+})
+
+test("OpenCode 2.2.6 to 2.3.0 give one class per role, and a user message is built from its fields", () => {
+  class UserFields {
+    readonly role: string
+    readonly content: unknown
+    constructor(fields: { role: string; content: unknown }) {
+      this.role = fields.role
+      this.content = fields.content
+    }
+  }
+  const messages = [new UserFields({ role: "user", content: [{ type: "text", text: "<conversation-checkpoint>" }] })] as unknown as Message[]
+  const made = userMessage(messages, "restored")
+  expect(made).toBeInstanceOf(UserFields)
+  expect(textOf(made as Message)).toBe("restored")
+})

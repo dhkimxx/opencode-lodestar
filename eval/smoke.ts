@@ -215,7 +215,11 @@ try {
   const count = (test: (restoration: string) => boolean) => `${restorations.filter(test).length} of ${restorations.length}`
   check("every restoration holds the request word for word", restorations.every((restoration) => restoration.includes(TASK)), count((restoration) => restoration.includes(TASK)))
   check("restorations bring back the files the agent changed", restorations.some((restoration) => /## Files you changed[\s\S]*src\/file\d\.ts/.test(restoration)), count((restoration) => restoration.includes("## Files you changed")))
-  check("restorations bring back code the agent read", restorations.some((restoration) => restoration.includes("## Code you were reading")), count((restoration) => restoration.includes("## Code you were reading")))
+  // The restoration leaves out what the checkpoint already shows. From OpenCode 2.3 the checkpoint carries the latest
+  // tool results itself, so the code the agent read may already be in front of the model.
+  const checkpoints = [...byCheckpoint.keys()]
+  const codeKept = (restoration: string, index: number) => restoration.includes("## Code you were reading") || /\[Tool result\]: Read file/.test(checkpoints[index] ?? "")
+  check("restorations bring back the code the agent read, unless the checkpoint already shows it", restorations.some(codeKept), `${restorations.filter(codeKept).length} of ${restorations.length}`)
 
   // Each compaction request repeats the request before it, so the provider's cache covers it.
   const summaries = recorded.map((request, index) => ({ request, index })).filter(({ request }) => request.kind === "summary")

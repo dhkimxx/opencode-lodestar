@@ -225,9 +225,15 @@ export default Plugin.define({
         if (!power.on) return
         const state = await store.get(event.sessionID)
         let changed = false
+        // Notices go near the end of the request, but never in front of the restoration, which stays right after the
+        // checkpoint. When the checkpoint is the only message OpenCode sends, the restoration is the last one.
+        let floor = 0
         if (on("T2")) {
           const key = await restoreInto(event.sessionID, event)
-          if (key !== undefined) carried.set(event.sessionID, key)
+          if (key !== undefined) {
+            carried.set(event.sessionID, key)
+            floor = checkpointIndex(messages) + 2
+          }
         }
         if (on("T6")) {
           const files = await staleFiles(state)
@@ -235,7 +241,7 @@ export default Plugin.define({
           const message = notice ? userMessage(messages, notice) : undefined
           if (files.changed.length + files.deleted.length > 0) changed = true
           if (message) {
-            insertNearEnd(messages, message)
+            insertNearEnd(messages, message, floor)
             trace({ sessionID: event.sessionID, feature: "T6", changed: files.changed, deleted: files.deleted })
           }
         }
@@ -243,7 +249,7 @@ export default Plugin.define({
           const reminder = recitation(state)
           const message = reminder ? userMessage(messages, reminder) : undefined
           if (message) {
-            insertNearEnd(messages, message)
+            insertNearEnd(messages, message, floor)
             state.recited = true
             changed = true
             trace({ sessionID: event.sessionID, feature: "T4", toolStreak: state.toolStreak })

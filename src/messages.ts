@@ -72,9 +72,23 @@ export function checkpointIndex(messages: readonly Message[]): number {
  * class doesn't look as expected, and the caller then leaves the request alone.
  */
 export function userMessage(messages: readonly Message[], text: string): Message | undefined {
+  const parts = [{ type: "text", text }]
+  // OpenCode 2.1 to 2.2.5: one Message class with a static `user`.
   const host = messages[0]?.constructor as { user?: (content: string) => Message } | undefined
-  if (typeof host?.user !== "function") return undefined
-  return host.user(text)
+  if (typeof host?.user === "function") return host.user(text)
+  // OpenCode 2.2.6 to 2.3.0: one class per role, and a user message is built from its fields.
+  const sample = messages.find((message) => message.role === "user")
+  const own = sample?.constructor
+  if (typeof own === "function" && (own as unknown) !== Object) {
+    try {
+      const made = new (own as unknown as new (fields: object) => Message)({ role: "user", content: parts })
+      if (made.role === "user") return made
+    } catch {}
+  }
+  // From 2.3.2 a request message that carries stored metadata is a plain object, and OpenCode builds its own message
+  // class from every message that has `metadata` once the hooks are done, so a plain object with empty metadata works.
+  if (messages.some((message) => "metadata" in message)) return { role: "user", content: parts, metadata: {} } as unknown as Message
+  return undefined
 }
 
 /** The lines `/lodestar` posts to the conversation. They are for the user, and the model doesn't need to read them. */
@@ -88,7 +102,7 @@ export function removeNotices(messages: Message[]) {
 }
 
 /** Inserts a reminder at the end of the request, before the user's newest message when that comes last. */
-export function insertNearEnd(messages: Message[], message: Message) {
+export function insertNearEnd(messages: Message[], message: Message, notBefore = 0) {
   const at = messages.at(-1)?.role === "user" ? messages.length - 1 : messages.length
-  messages.splice(at, 0, message)
+  messages.splice(Math.max(at, notBefore), 0, message)
 }

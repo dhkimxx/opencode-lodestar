@@ -19,7 +19,7 @@ When a long session fills the context window, OpenCode replaces the conversation
 
 ## Requirements
 
-OpenCode 2.1 or newer. Tested with OpenCode 2.2.5. OpenCode 1 is not supported.
+OpenCode 2.1 or newer. Tested with OpenCode 2.4.2. OpenCode 1 is not supported.
 
 lodestar restores after the summaries OpenCode writes when it compacts. A model set to compact on the provider's side (`"compaction": { "type": "native" }` in its settings) gets the provider's own record back instead of a summary, so there is nothing for lodestar to restore. Its reminders still work.
 

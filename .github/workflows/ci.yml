@@ -10,7 +10,7 @@ permissions:
 
 env:
   # The OpenCode version lodestar was tested with, as in the README.
-  OPENCODE_TESTED: 2.2.5
+  OPENCODE_TESTED: 2.4.2
 
 jobs:
   check:

@@ -3,7 +3,7 @@
 import { appendFile } from "fs/promises";
 import { Plugin } from "@opencode/plugin";
 // package.json
-var version = "0.4.2";
+var version = "0.4.3";
 
 // src/copies.ts
 var REGISTRY = Symbol.for("opencode-lodestar.copies");
@@ -248,10 +248,22 @@ function checkpointIndex(messages) {
   return messages.findLastIndex((message) => message.role === "user" && textOf(message).startsWith(CHECKPOINT));
 }
 function userMessage(messages, text) {
+  const parts = [{ type: "text", text }];
   const host = messages[0]?.constructor;
-  if (typeof host?.user !== "function")
-    return;
-  return host.user(text);
+  if (typeof host?.user === "function")
+    return host.user(text);
+  const sample = messages.find((message) => message.role === "user");
+  const own = sample?.constructor;
+  if (typeof own === "function" && own !== Object) {
+    try {
+      const made = new own({ role: "user", content: parts });
+      if (made.role === "user")
+        return made;
+    } catch {}
+  }
+  if (messages.some((message) => ("metadata" in message)))
+    return { role: "user", content: parts, metadata: {} };
+  return;
 }
 var NOTICE = /^lodestar (is (on|off)\.|did not understand)/;
 function removeNotices(messages) {
@@ -261,9 +273,9 @@ function removeNotices(messages) {
       messages.splice(index, 1);
   }
 }
-function insertNearEnd(messages, message) {
+function insertNearEnd(messages, message, notBefore = 0) {
   const at = messages.at(-1)?.role === "user" ? messages.length - 1 : messages.length;
-  messages.splice(at, 0, message);
+  messages.splice(Math.max(at, notBefore), 0, message);
 }
 
 // src/reminders.ts
@@ -1098,10 +1110,13 @@ var src_default = Plugin.define({
         return;
       const state = await store.get(event.sessionID);
       let changed = false;
+      let floor = 0;
       if (on("T2")) {
         const key = await restoreInto(event.sessionID, event);
-        if (key !== undefined)
+        if (key !== undefined) {
           carried.set(event.sessionID, key);
+          floor = checkpointIndex(messages) + 2;
+        }
       }
       if (on("T6")) {
         const files = await staleFiles(state);
@@ -1110,7 +1125,7 @@ var src_default = Plugin.define({
         if (files.changed.length + files.deleted.length > 0)
           changed = true;
         if (message) {
-          insertNearEnd(messages, message);
+          insertNearEnd(messages, message, floor);
           trace({ sessionID: event.sessionID, feature: "T6", changed: files.changed, deleted: files.deleted });
         }
       }
@@ -1118,7 +1133,7 @@ var src_default = Plugin.define({
         const reminder = recitation(state);
         const message = reminder ? userMessage(messages, reminder) : undefined;
         if (message) {
-          insertNearEnd(messages, message);
+          insertNearEnd(messages, message, floor);
           state.recited = true;
           changed = true;
           trace({ sessionID: event.sessionID, feature: "T4", toolStreak: state.toolStreak });

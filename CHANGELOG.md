@@ -3,6 +3,13 @@
 All notable changes to this project are listed here.
 This project follows [Semantic Versioning](https://semver.org).
 
+## [0.4.3] - 2026-11-28
+
+### Fixed
+
+- Works with OpenCode 2.2.6 and newer. From 2.2.6 OpenCode gives plugins no way to make a new message through an existing one, so lodestar added nothing to the request: no restoration, no reminders, and no error. It now makes its message in each of the shapes OpenCode 2.1 to 2.4 use. Tested with OpenCode 2.2.5, 2.2.6, 2.3.0, 2.3.2 and 2.4.2.
+- A reminder or a changed-file notice no longer lands between the checkpoint and the restoration when the checkpoint is the only message in the request.
+
 ## [0.4.2] - 2026-11-01
 
 ### Fixed
